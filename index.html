@@ -3,162 +3,235 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Smart Pocket Robo - Vercel Portal</title>
+<title>Little Gift For Sumi - Online Portal</title>
 <style>
   * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, sans-serif; }
-  body { background: #090d16; color: #f1f5f9; margin: 0; padding: 14px; display: flex; justify-content: center; }
+  body { background: #14081c; color: #fdf2f8; margin: 0; padding: 14px; display: flex; justify-content: center; }
   .container { width: 100%; max-width: 480px; }
   .header { text-align: center; margin-bottom: 14px; }
-  .header h1 { margin: 0; font-size: 21px; color: #38bdf8; }
-  .badge { display: inline-block; background: #064e3b; color: #34d399; padding: 4px 12px; border-radius: 12px; font-size: 11px; margin-top: 6px; font-weight: bold; }
-  .card { background: #151e32; border-radius: 14px; padding: 15px; margin-bottom: 14px; border: 1px solid #26334d; }
-  .card h3 { margin: 0 0 10px; font-size: 14px; color: #38bdf8; display: flex; justify-content: space-between; align-items: center; }
+  .header h1 { margin: 0; font-size: 22px; color: #f472b6; }
+  .header p { margin: 4px 0 0; font-size: 12px; color: #fbcfe8; }
+  .badge { display: inline-block; background: #831843; color: #fbcfe8; padding: 5px 14px; border-radius: 14px; font-size: 11px; margin-top: 6px; font-weight: bold; border: 1px solid #f472b6; }
+  .card { background: #230f30; border-radius: 14px; padding: 15px; margin-bottom: 14px; border: 1px solid #4c1d66; }
+  .card h3 { margin: 0 0 10px; font-size: 14px; color: #f472b6; display: flex; justify-content: space-between; align-items: center; }
   .row { display: flex; gap: 8px; margin-top: 8px; }
-  input { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #334155; background: #0b1120; color: white; font-size: 13px; }
-  button { padding: 10px 14px; border-radius: 8px; border: none; background: #0284c7; color: white; font-weight: bold; font-size: 13px; cursor: pointer; }
+  input, select { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #6b21a8; background: #12061a; color: white; font-size: 13px; }
+  button { padding: 10px 14px; border-radius: 8px; border: none; background: #db2777; color: white; font-weight: bold; font-size: 13px; cursor: pointer; transition: 0.2s; }
   .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-  .t-btn { background: #0b1120; border: 2px solid #334155; padding: 10px 4px; border-radius: 10px; font-size: 11px; color: #e2e8f0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .t-btn { background: #12061a; border: 2px solid #4c1d66; padding: 10px 4px; border-radius: 10px; font-size: 11px; color: #fce7f3; display: flex; flex-direction: column; align-items: center; gap: 4px; }
   .t-btn span { font-size: 18px; }
-  .t-btn.active { background: #0284c7; border-color: #38bdf8; color: #ffffff; }
+  .t-btn.active { background: #db2777; border-color: #f9a8d4; color: #ffffff; box-shadow: 0 0 12px rgba(244, 114, 182, 0.6); }
 </style>
 </head>
 <body>
 <div class="container">
   <div class="header">
-    <h1>🤖 Smart Pocket Robo Portal</h1>
-    <div class="badge" id="themeBadge">Disconnected</div>
+    <h1>💖 Little Gift For Sumi</h1>
+    <p>Hello Sumi, how are you? This little gift is for you!</p>
+    <div class="badge" id="statusBadge">Ready to Connect</div>
   </div>
 
-  <!-- Connect to ESP32 IP -->
+  <!-- 1. SECRET CODE & CONNECTION MODE -->
   <div class="card">
-    <h3>🌐 Connect Robot IP</h3>
+    <h3>🔑 Connect With Secret Code</h3>
     <div class="row" style="margin-top:0;">
-      <input type="text" id="roboIp" placeholder="e.g. http://192.168.0.105 or http://192.168.4.1">
-      <button onclick="saveIp()">Connect</button>
-    </div>
-  </div>
-
-  <!-- Smart Alarm -->
-  <div class="card">
-    <h3>⏰ Smart Buzzer Alarm <span id="alarmBadge" style="font-size:11px; color:#fbbf24;">OFF</span></h3>
-    <div class="row" style="margin-top:0;">
-      <input type="time" id="alarmTime" value="07:00">
-      <input type="text" id="alarmLabel" placeholder="Alarm label...">
+      <select id="connMode" onchange="toggleModeInputs()">
+        <option value="local">Local Wi-Fi (IP Address)</option>
+        <option value="cloud">Remote Online (Anywhere via Secret Code)</option>
+      </select>
     </div>
     <div class="row">
-      <button style="flex:1; background:#059669;" onclick="saveAlarm(1)">✅ Enable Alarm</button>
+      <input type="text" id="secretCodeInput" placeholder="Enter 6-Digit Secret Code (e.g. SM4A1F)">
+    </div>
+    <div class="row" id="localIpRow">
+      <input type="text" id="roboIp" placeholder="Robot IP (e.g. http://192.168.0.105)">
+    </div>
+    <div class="row" id="cloudUrlRow" style="display:none;">
+      <input type="text" id="cloudDbInput" placeholder="Firebase RTDB URL (https://your-db.firebaseio.com)">
+    </div>
+    <div class="row">
+      <button style="width:100%;" onclick="saveConnection()">💖 Connect to Sumi's Robo</button>
+    </div>
+  </div>
+
+  <!-- 2. SEND LOVE NOTE & LOUD BUZZER NOTIFICATION -->
+  <div class="card">
+    <h3>💌 Love Message & Loud Notification</h3>
+    <div class="row" style="margin-top:0;">
+      <input type="text" id="customTextInput" placeholder="Write sweet message for Sumi...">
+    </div>
+    <div class="row">
+      <button style="flex:1; background:#db2777;" onclick="sendCustomText(0)">💬 Show on Display</button>
+      <button style="flex:1; background:#e11d48;" onclick="sendCustomText(1)">🔔 Notify (Loud Buzzer)</button>
+    </div>
+    <div class="row">
+      <button style="flex:1; background:#9333ea;" onclick="triggerAction('song')">🎵 I Love You Song</button>
+      <button style="flex:1; background:#be185d;" onclick="triggerAction('find')">📍 Ring Buzzer</button>
+      <button style="background:#4c1d66;" onclick="triggerAction('power')">⏻ Sleep</button>
+    </div>
+  </div>
+
+  <!-- 3. SMART ALARM FOR SUMI -->
+  <div class="card">
+    <h3>⏰ Wake Up Sumi Alarm <span id="alarmBadge" style="font-size:11px; color:#fde047;">OFF</span></h3>
+    <div class="row" style="margin-top:0;">
+      <input type="time" id="alarmTime" value="07:00">
+      <input type="text" id="alarmLabel" value="Good Morning Sumi! I Love You!">
+    </div>
+    <div class="row">
+      <button style="flex:1; background:#059669;" onclick="saveAlarm(1)">✅ Set Alarm</button>
       <button style="background:#dc2626;" onclick="saveAlarm(0)">⏹️ Stop</button>
     </div>
   </div>
 
-  <!-- Custom Text & Notification -->
+  <!-- 4. ALL 14 SUMI CUTE EXPRESSIONS -->
   <div class="card">
-    <h3>🔔 Custom Text, Notification & Sound</h3>
-    <div class="row" style="margin-top:0;">
-      <input type="text" id="customTextInput" placeholder="Enter message...">
-    </div>
-    <div class="row">
-      <button style="flex:1; background:#0284c7;" onclick="sendCustomText(0)">💬 Show Text</button>
-      <button style="flex:1; background:#d97706;" onclick="sendCustomText(1)">🔔 Notify (Buzzer)</button>
-    </div>
-    <div class="row">
-      <button style="flex:1; background:#7c3aed;" onclick="triggerAction('song')">🎵 Cute Song</button>
-      <button style="flex:1; background:#e11d48;" onclick="triggerAction('find')">📍 Ring Buzzer</button>
-      <button style="background:#475569;" onclick="triggerAction('power')">⏻ Power</button>
-    </div>
-  </div>
-
-  <!-- All 14 Themes -->
-  <div class="card">
-    <h3>🎭 Cute & Funny Themes</h3>
+    <h3>🎭 Sumi's Cute Expressions (<span id="themeNameLbl">HOME</span>)</h3>
     <div class="grid">
-      <button class="t-btn" id="btn-HOME" onclick="setTheme('HOME')"><span>😊</span>Home</button>
-      <button class="t-btn" id="btn-CLOCK" onclick="setTheme('CLOCK')"><span>🕒</span>Clock</button>
+      <button class="t-btn active" id="btn-HOME" onclick="setTheme('HOME')"><span>🥰</span>Hello Sumi</button>
+      <button class="t-btn" id="btn-LOVE" onclick="setTheme('LOVE')"><span>😍</span>Love Sumi</button>
       <button class="t-btn" id="btn-HAPPY" onclick="setTheme('HAPPY')"><span>😄</span>Happy</button>
       <button class="t-btn" id="btn-WINK" onclick="setTheme('WINK')"><span>😉</span>Wink</button>
-      <button class="t-btn" id="btn-SILLY" onclick="setTheme('SILLY')"><span>😛</span>Silly</button>
-      <button class="t-btn" id="btn-SURPRISED" onclick="setTheme('SURPRISED')"><span>😲</span>Shocked</button>
-      <button class="t-btn" id="btn-GOOD" onclick="setTheme('GOOD')"><span>😎</span>Good</button>
-      <button class="t-btn" id="btn-LOVE" onclick="setTheme('LOVE')"><span>😍</span>Love</button>
-      <button class="t-btn" id="btn-SAD" onclick="setTheme('SAD')"><span>😔</span>Sad</button>
+      <button class="t-btn" id="btn-SILLY" onclick="setTheme('SILLY')"><span>😛</span>Funny</button>
+      <button class="t-btn" id="btn-SURPRISED" onclick="setTheme('SURPRISED')"><span>😲</span>Cute Look</button>
+      <button class="t-btn" id="btn-GOOD" onclick="setTheme('GOOD')"><span>😎</span>Cool</button>
+      <button class="t-btn" id="btn-CLOCK" onclick="setTheme('CLOCK')"><span>🕒</span>Clock</button>
+      <button class="t-btn" id="btn-SAD" onclick="setTheme('SAD')"><span>🥺</span>Miss You</button>
       <button class="t-btn" id="btn-CRY" onclick="setTheme('CRY')"><span>😭</span>Cry</button>
-      <button class="t-btn" id="btn-ANGRY" onclick="setTheme('ANGRY')"><span>😠</span>Angry</button>
+      <button class="t-btn" id="btn-ANGRY" onclick="setTheme('ANGRY')"><span>😠</span>Pout</button>
       <button class="t-btn" id="btn-DIZZY" onclick="setTheme('DIZZY')"><span>😵</span>Dizzy</button>
-      <button class="t-btn" id="btn-SLEEP" onclick="setTheme('SLEEP')"><span>😴</span>Sleep</button>
-      <button class="t-btn" id="btn-WIFI" onclick="setTheme('WIFI')"><span>📡</span>Wi-Fi IP</button>
+      <button class="t-btn" id="btn-SLEEP" onclick="setTheme('SLEEP')"><span>😴</span>Good Night</button>
+      <button class="t-btn" id="btn-WIFI" onclick="setTheme('WIFI')"><span>🔑</span>Code & IP</button>
     </div>
   </div>
 </div>
 
 <script>
-let baseUrl = localStorage.getItem('robo_ip') || "http://192.168.4.1";
-document.getElementById('roboIp').value = baseUrl;
+let mode = localStorage.getItem('sumi_mode') || 'local';
+let baseUrl = localStorage.getItem('sumi_ip') || 'http://192.168.4.1';
+let secretCode = localStorage.getItem('sumi_secret') || '';
+let cloudUrl = localStorage.getItem('sumi_cloud') || '';
 
-function saveIp() {
-  let val = document.getElementById('roboIp').value.trim().replace(/\/$/, "");
-  if (!val.startsWith("http")) val = "http://" + val;
-  baseUrl = val;
-  localStorage.setItem('robo_ip', baseUrl);
-  syncTime();
-  loadState();
+document.getElementById('connMode').value = mode;
+document.getElementById('roboIp').value = baseUrl;
+document.getElementById('secretCodeInput').value = secretCode;
+document.getElementById('cloudDbInput').value = cloudUrl;
+
+function toggleModeInputs() {
+  mode = document.getElementById('connMode').value;
+  document.getElementById('localIpRow').style.display = (mode === 'local') ? 'flex' : 'none';
+  document.getElementById('cloudUrlRow').style.display = (mode === 'cloud') ? 'flex' : 'none';
+}
+toggleModeInputs();
+
+function saveConnection() {
+  mode = document.getElementById('connMode').value;
+  secretCode = document.getElementById('secretCodeInput').value.trim().toUpperCase();
+  let ipVal = document.getElementById('roboIp').value.trim().replace(/\/$/, "");
+  if (ipVal && !ipVal.startsWith("http")) ipVal = "http://" + ipVal;
+  baseUrl = ipVal;
+  cloudUrl = document.getElementById('cloudDbInput').value.trim().replace(/\/$/, "");
+
+  localStorage.setItem('sumi_mode', mode);
+  localStorage.setItem('sumi_ip', baseUrl);
+  localStorage.setItem('sumi_secret', secretCode);
+  localStorage.setItem('sumi_cloud', cloudUrl);
+
+  if (mode === 'local') {
+    syncTime();
+    loadLocalState();
+  } else {
+    if (!secretCode || !cloudUrl) return alert("Enter both Secret Code & Firebase URL!");
+    document.getElementById('statusBadge').textContent = "Remote Linked | Code: " + secretCode;
+  }
 }
 
 function highlightTheme(t) {
-  document.getElementById('themeBadge').textContent = "Connected | Theme: " + t;
+  document.getElementById('themeNameLbl').textContent = t;
   document.querySelectorAll('.t-btn').forEach(b => b.classList.remove('active'));
   const el = document.getElementById('btn-' + t);
   if (el) el.classList.add('active');
 }
 
+async function sendCommand(endpoint, paramsObj, cloudPayload) {
+  if (mode === 'local') {
+    const body = new URLSearchParams(paramsObj);
+    await fetch(baseUrl + endpoint, { method: 'POST', body });
+  } else {
+    if (!secretCode || !cloudUrl) return alert("Set Secret Code & Cloud URL first!");
+    cloudPayload.cmd_id = Date.now().toString();
+    await fetch(`${cloudUrl}/sumi_robo/${secretCode}.json`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(cloudPayload)
+    });
+  }
+}
+
 async function syncTime() {
+  if (mode !== 'local') return;
   const now = new Date();
   const localEpoch = Math.floor((now.getTime() - (now.getTimezoneOffset() * 60000)) / 1000);
   await fetch(baseUrl + '/settime?epoch=' + localEpoch).catch(()=>{});
 }
 
-async function loadState() {
+async function loadLocalState() {
+  if (mode !== 'local') return;
   try {
     const res = await fetch(baseUrl + '/state');
     const d = await res.json();
     if (d.theme) highlightTheme(d.theme);
+    if (d.secret && !secretCode) {
+      secretCode = d.secret;
+      document.getElementById('secretCodeInput').value = secretCode;
+      localStorage.setItem('sumi_secret', secretCode);
+    }
+    document.getElementById('statusBadge').textContent = "Connected | Code: " + d.secret;
     document.getElementById('alarmBadge').textContent = d.alarm;
   } catch (e) {
-    document.getElementById('themeBadge').textContent = "Offline (Check HTTP / IP)";
+    document.getElementById('statusBadge').textContent = "Check IP or Switch to Remote Mode";
   }
 }
 
-setInterval(loadState, 1500);
+setInterval(loadLocalState, 1800);
 
 async function saveAlarm(enable) {
   await syncTime();
   const timeVal = document.getElementById('alarmTime').value || "07:00";
-  const label = document.getElementById('alarmLabel').value.trim() || "Wake Up!";
+  const label = document.getElementById('alarmLabel').value.trim() || "Good Morning Sumi! I Love You!";
   const parts = timeVal.split(":");
-  const body = new URLSearchParams({ en: enable, h: parseInt(parts[0]), m: parseInt(parts[1]), label });
-  await fetch(baseUrl + '/alarm', { method: 'POST', body });
-  loadState();
+  const h = parseInt(parts[0]), m = parseInt(parts[1]);
+  await sendCommand('/alarm', { en: enable, h, m, label }, { type: 'alarm', en: enable, h, m, label });
+  loadLocalState();
 }
 
 async function sendCustomText(isNotif) {
   const input = document.getElementById('customTextInput');
   const text = input.value.trim();
-  if (!text) return;
+  if (!text) return alert("Write a message for Sumi first!");
   input.value = "";
-  const body = new URLSearchParams({ text, notif: isNotif });
-  await fetch(baseUrl + '/message', { method: 'POST', body });
+  await sendCommand('/message', { text, notif: isNotif }, { type: isNotif ? 'notif' : 'text', value: text });
 }
 
 async function triggerAction(act) {
-  await fetch(baseUrl + '/action?type=' + act);
+  if (mode === 'local') {
+    await fetch(baseUrl + '/action?type=' + act);
+  } else {
+    await sendCommand('', {}, { type: act, value: '1' });
+  }
 }
 
 async function setTheme(name) {
   highlightTheme(name);
   if (name === 'CLOCK') await syncTime();
-  await fetch(baseUrl + '/theme?name=' + name);
+  if (mode === 'local') {
+    await fetch(baseUrl + '/theme?name=' + name);
+  } else {
+    await sendCommand('', {}, { type: 'theme', value: name });
+  }
 }
 
-window.onload = () => { syncTime(); loadState(); };
+window.onload = () => { if (mode === 'local') { syncTime(); loadLocalState(); } };
 </script>
 </body>
 </html>
