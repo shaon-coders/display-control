@@ -4,7 +4,6 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Little Gift For Sumi - Online Control</title>
-<script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
 <style>
   * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, sans-serif; }
   body { background: #14081c; color: #fdf2f8; margin: 0; padding: 14px; display: flex; justify-content: center; }
@@ -18,6 +17,7 @@
   .row { display: flex; gap: 8px; margin-top: 8px; }
   input, select { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #6b21a8; background: #12061a; color: white; font-size: 13px; }
   button { padding: 10px 14px; border-radius: 8px; border: none; background: #db2777; color: white; font-weight: bold; font-size: 13px; cursor: pointer; transition: 0.2s; }
+  button:active { transform: scale(0.97); }
   .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
   .t-btn { background: #12061a; border: 2px solid #4c1d66; padding: 10px 4px; border-radius: 10px; font-size: 11px; color: #fce7f3; display: flex; flex-direction: column; align-items: center; gap: 4px; }
   .t-btn span { font-size: 18px; }
@@ -29,10 +29,10 @@
   <div class="header">
     <h1>💖 Little Gift For Sumi</h1>
     <p>Hello Sumi, how are you? This little gift is for you!</p>
-    <div class="badge" id="statusBadge">Enter Secret Code to Connect</div>
+    <div class="badge" id="statusBadge">Ready to Connect</div>
   </div>
 
-  <!-- 1. DIRECT ONLINE & LOCAL CONNECTION (ZERO SETUP) -->
+  <!-- 1. DIRECT ONLINE & LOCAL CONNECTION -->
   <div class="card">
     <h3>🔑 Connect to Sumi's Robo</h3>
     <div class="row" style="margin-top:0;">
@@ -104,11 +104,19 @@
   </div>
 </div>
 
+<!-- Non-blocking Fast CDN Loader with Fallback -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mqtt/5.3.5/mqtt.min.js" defer></script>
 <script>
 let mode = localStorage.getItem('sumi_mode') || 'online';
 let baseUrl = localStorage.getItem('sumi_ip') || 'http://192.168.4.1';
 let secretCode = localStorage.getItem('sumi_secret') || '';
 let mqttClient = null;
+let brokerIdx = 0;
+
+const brokers = [
+  'wss://broker.emqx.io:8084/mqtt',
+  'wss://broker.hivemq.com:8884/mqtt'
+];
 
 document.getElementById('connMode').value = mode;
 document.getElementById('roboIp').value = baseUrl;
@@ -116,19 +124,28 @@ document.getElementById('secretCodeInput').value = secretCode;
 
 function toggleModeInputs() {
   mode = document.getElementById('connMode').value;
-  document.getElementById('secretRow').style.display = (mode === 'online') ? 'flex' : 'none';
+  document.getElementById('secretRow').style.display = (mode === 'local') ? 'none' : 'flex';
   document.getElementById('localIpRow').style.display = (mode === 'local') ? 'flex' : 'none';
 }
 toggleModeInputs();
 
 function connectOnlineBroker() {
   if (!secretCode) return;
-  document.getElementById('statusBadge').textContent = "Connecting Online...";
-  if (mqttClient) { try { mqttClient.end(); } catch(e){} }
+  if (typeof mqtt === 'undefined') {
+    document.getElementById('statusBadge').textContent = "Loading Cloud Engine...";
+    setTimeout(connectOnlineBroker, 400);
+    return;
+  }
 
-  mqttClient = mqtt.connect('wss://broker.emqx.io:8084/mqtt', {
-    clientId: 'sumi_web_' + Math.random().toString(16).substr(2, 6),
-    clean: true
+  document.getElementById('statusBadge').textContent = "Connecting Online...";
+  if (mqttClient) { try { mqttClient.end(true); } catch(e){} }
+
+  const url = brokers[brokerIdx % brokers.length];
+  mqttClient = mqtt.connect(url, {
+    clientId: 'sumi_web_' + Math.random().toString(16).slice(2, 8),
+    clean: true,
+    connectTimeout: 5000,
+    reconnectPeriod: 3000
   });
 
   mqttClient.on('connect', () => {
@@ -146,7 +163,8 @@ function connectOnlineBroker() {
   });
 
   mqttClient.on('error', () => {
-    document.getElementById('statusBadge').textContent = "Reconnecting...";
+    brokerIdx++;
+    document.getElementById('statusBadge').textContent = "Switching Backup Server...";
   });
 }
 
@@ -179,7 +197,15 @@ function highlightTheme(t) {
 
 function publishOnline(payloadObj) {
   if (!secretCode) return alert("Enter Secret Code first!");
-  if (!mqttClient || !mqttClient.connected) connectOnlineBroker();
+  if (!mqttClient || !mqttClient.connected) {
+    connectOnlineBroker();
+    setTimeout(() => {
+      if (mqttClient && mqttClient.connected) {
+        mqttClient.publish('sumi_robo/' + secretCode + '/cmd', JSON.stringify(payloadObj));
+      }
+    }, 1200);
+    return;
+  }
   mqttClient.publish('sumi_robo/' + secretCode + '/cmd', JSON.stringify(payloadObj));
 }
 
@@ -259,10 +285,10 @@ async function setTheme(name) {
   }
 }
 
-window.onload = () => {
+window.addEventListener('DOMContentLoaded', () => {
   if (mode === 'online' && secretCode) connectOnlineBroker();
   else if (mode === 'local') { syncTimeLocal(); loadLocalState(); }
-};
+});
 </script>
 </body>
 </html>
