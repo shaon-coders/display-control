@@ -3,7 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Little Gift For Sumi - Online Portal</title>
+<title>Little Gift For Sumi - Online Control</title>
+<script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
 <style>
   * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, sans-serif; }
   body { background: #14081c; color: #fdf2f8; margin: 0; padding: 14px; display: flex; justify-content: center; }
@@ -28,29 +29,26 @@
   <div class="header">
     <h1>💖 Little Gift For Sumi</h1>
     <p>Hello Sumi, how are you? This little gift is for you!</p>
-    <div class="badge" id="statusBadge">Ready to Connect</div>
+    <div class="badge" id="statusBadge">Enter Secret Code to Connect</div>
   </div>
 
-  <!-- 1. SECRET CODE & CONNECTION MODE -->
+  <!-- 1. DIRECT ONLINE & LOCAL CONNECTION (ZERO SETUP) -->
   <div class="card">
-    <h3>🔑 Connect With Secret Code</h3>
+    <h3>🔑 Connect to Sumi's Robo</h3>
     <div class="row" style="margin-top:0;">
       <select id="connMode" onchange="toggleModeInputs()">
-        <option value="local">Local Wi-Fi (IP Address)</option>
-        <option value="cloud">Remote Online (Anywhere via Secret Code)</option>
+        <option value="online">🌍 Online Anywhere (Only Secret Code)</option>
+        <option value="local">📶 Local Wi-Fi (IP Address)</option>
       </select>
     </div>
-    <div class="row">
-      <input type="text" id="secretCodeInput" placeholder="Enter 6-Digit Secret Code (e.g. SM4A1F)">
+    <div class="row" id="secretRow">
+      <input type="text" id="secretCodeInput" placeholder="Enter Robo Secret Code (e.g. SM91FA)">
     </div>
-    <div class="row" id="localIpRow">
+    <div class="row" id="localIpRow" style="display:none;">
       <input type="text" id="roboIp" placeholder="Robot IP (e.g. http://192.168.0.105)">
     </div>
-    <div class="row" id="cloudUrlRow" style="display:none;">
-      <input type="text" id="cloudDbInput" placeholder="Firebase RTDB URL (https://your-db.firebaseio.com)">
-    </div>
     <div class="row">
-      <button style="width:100%;" onclick="saveConnection()">💖 Connect to Sumi's Robo</button>
+      <button style="width:100%;" onclick="connectRobo()">💖 Connect Now</button>
     </div>
   </div>
 
@@ -73,7 +71,7 @@
 
   <!-- 3. SMART ALARM FOR SUMI -->
   <div class="card">
-    <h3>⏰ Wake Up Sumi Alarm <span id="alarmBadge" style="font-size:11px; color:#fde047;">OFF</span></h3>
+    <h3>⏰ Wake Up Sumi Alarm <span id="alarmBadge" style="font-size:11px; color:#fde047;">READY</span></h3>
     <div class="row" style="margin-top:0;">
       <input type="time" id="alarmTime" value="07:00">
       <input type="text" id="alarmLabel" value="Good Morning Sumi! I Love You!">
@@ -107,42 +105,68 @@
 </div>
 
 <script>
-let mode = localStorage.getItem('sumi_mode') || 'local';
+let mode = localStorage.getItem('sumi_mode') || 'online';
 let baseUrl = localStorage.getItem('sumi_ip') || 'http://192.168.4.1';
 let secretCode = localStorage.getItem('sumi_secret') || '';
-let cloudUrl = localStorage.getItem('sumi_cloud') || '';
+let mqttClient = null;
 
 document.getElementById('connMode').value = mode;
 document.getElementById('roboIp').value = baseUrl;
 document.getElementById('secretCodeInput').value = secretCode;
-document.getElementById('cloudDbInput').value = cloudUrl;
 
 function toggleModeInputs() {
   mode = document.getElementById('connMode').value;
+  document.getElementById('secretRow').style.display = (mode === 'online') ? 'flex' : 'none';
   document.getElementById('localIpRow').style.display = (mode === 'local') ? 'flex' : 'none';
-  document.getElementById('cloudUrlRow').style.display = (mode === 'cloud') ? 'flex' : 'none';
 }
 toggleModeInputs();
 
-function saveConnection() {
+function connectOnlineBroker() {
+  if (!secretCode) return;
+  document.getElementById('statusBadge').textContent = "Connecting Online...";
+  if (mqttClient) { try { mqttClient.end(); } catch(e){} }
+
+  mqttClient = mqtt.connect('wss://broker.emqx.io:8084/mqtt', {
+    clientId: 'sumi_web_' + Math.random().toString(16).substr(2, 6),
+    clean: true
+  });
+
+  mqttClient.on('connect', () => {
+    document.getElementById('statusBadge').textContent = "🟢 Online Connected | ID: " + secretCode;
+    mqttClient.subscribe('sumi_robo/' + secretCode + '/status');
+    syncTimeOnline();
+  });
+
+  mqttClient.on('message', (topic, msg) => {
+    try {
+      const d = JSON.parse(msg.toString());
+      if (d.theme) highlightTheme(d.theme);
+      if (d.alarm) document.getElementById('alarmBadge').textContent = d.alarm;
+    } catch(e){}
+  });
+
+  mqttClient.on('error', () => {
+    document.getElementById('statusBadge').textContent = "Reconnecting...";
+  });
+}
+
+function connectRobo() {
   mode = document.getElementById('connMode').value;
   secretCode = document.getElementById('secretCodeInput').value.trim().toUpperCase();
   let ipVal = document.getElementById('roboIp').value.trim().replace(/\/$/, "");
   if (ipVal && !ipVal.startsWith("http")) ipVal = "http://" + ipVal;
   baseUrl = ipVal;
-  cloudUrl = document.getElementById('cloudDbInput').value.trim().replace(/\/$/, "");
 
   localStorage.setItem('sumi_mode', mode);
   localStorage.setItem('sumi_ip', baseUrl);
   localStorage.setItem('sumi_secret', secretCode);
-  localStorage.setItem('sumi_cloud', cloudUrl);
 
-  if (mode === 'local') {
-    syncTime();
-    loadLocalState();
+  if (mode === 'online') {
+    if (!secretCode) return alert("Enter Secret Code shown on Robo OLED!");
+    connectOnlineBroker();
   } else {
-    if (!secretCode || !cloudUrl) return alert("Enter both Secret Code & Firebase URL!");
-    document.getElementById('statusBadge').textContent = "Remote Linked | Code: " + secretCode;
+    syncTimeLocal();
+    loadLocalState();
   }
 }
 
@@ -153,23 +177,19 @@ function highlightTheme(t) {
   if (el) el.classList.add('active');
 }
 
-async function sendCommand(endpoint, paramsObj, cloudPayload) {
-  if (mode === 'local') {
-    const body = new URLSearchParams(paramsObj);
-    await fetch(baseUrl + endpoint, { method: 'POST', body });
-  } else {
-    if (!secretCode || !cloudUrl) return alert("Set Secret Code & Cloud URL first!");
-    cloudPayload.cmd_id = Date.now().toString();
-    await fetch(`${cloudUrl}/sumi_robo/${secretCode}.json`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(cloudPayload)
-    });
-  }
+function publishOnline(payloadObj) {
+  if (!secretCode) return alert("Enter Secret Code first!");
+  if (!mqttClient || !mqttClient.connected) connectOnlineBroker();
+  mqttClient.publish('sumi_robo/' + secretCode + '/cmd', JSON.stringify(payloadObj));
 }
 
-async function syncTime() {
-  if (mode !== 'local') return;
+function syncTimeOnline() {
+  const now = new Date();
+  const localEpoch = Math.floor((now.getTime() - (now.getTimezoneOffset() * 60000)) / 1000);
+  publishOnline({ type: 'time', epoch: localEpoch });
+}
+
+async function syncTimeLocal() {
   const now = new Date();
   const localEpoch = Math.floor((now.getTime() - (now.getTimezoneOffset() * 60000)) / 1000);
   await fetch(baseUrl + '/settime?epoch=' + localEpoch).catch(()=>{});
@@ -181,28 +201,29 @@ async function loadLocalState() {
     const res = await fetch(baseUrl + '/state');
     const d = await res.json();
     if (d.theme) highlightTheme(d.theme);
-    if (d.secret && !secretCode) {
-      secretCode = d.secret;
-      document.getElementById('secretCodeInput').value = secretCode;
-      localStorage.setItem('sumi_secret', secretCode);
-    }
-    document.getElementById('statusBadge').textContent = "Connected | Code: " + d.secret;
+    document.getElementById('statusBadge').textContent = "🟢 Local Connected | ID: " + d.secret;
     document.getElementById('alarmBadge').textContent = d.alarm;
   } catch (e) {
-    document.getElementById('statusBadge').textContent = "Check IP or Switch to Remote Mode";
+    document.getElementById('statusBadge').textContent = "Check Local IP";
   }
 }
 
-setInterval(loadLocalState, 1800);
-
 async function saveAlarm(enable) {
-  await syncTime();
   const timeVal = document.getElementById('alarmTime').value || "07:00";
   const label = document.getElementById('alarmLabel').value.trim() || "Good Morning Sumi! I Love You!";
   const parts = timeVal.split(":");
   const h = parseInt(parts[0]), m = parseInt(parts[1]);
-  await sendCommand('/alarm', { en: enable, h, m, label }, { type: 'alarm', en: enable, h, m, label });
-  loadLocalState();
+
+  if (mode === 'online') {
+    syncTimeOnline();
+    publishOnline({ type: 'alarm', en: enable, h, m, label });
+    document.getElementById('alarmBadge').textContent = enable ? `ON (${timeVal})` : 'OFF';
+  } else {
+    await syncTimeLocal();
+    const body = new URLSearchParams({ en: enable, h, m, label });
+    await fetch(baseUrl + '/alarm', { method: 'POST', body });
+    loadLocalState();
+  }
 }
 
 async function sendCustomText(isNotif) {
@@ -210,28 +231,38 @@ async function sendCustomText(isNotif) {
   const text = input.value.trim();
   if (!text) return alert("Write a message for Sumi first!");
   input.value = "";
-  await sendCommand('/message', { text, notif: isNotif }, { type: isNotif ? 'notif' : 'text', value: text });
+
+  if (mode === 'online') {
+    publishOnline({ type: isNotif ? 'notif' : 'text', value: text });
+  } else {
+    const body = new URLSearchParams({ text, notif: isNotif });
+    await fetch(baseUrl + '/message', { method: 'POST', body });
+  }
 }
 
 async function triggerAction(act) {
-  if (mode === 'local') {
-    await fetch(baseUrl + '/action?type=' + act);
+  if (mode === 'online') {
+    publishOnline({ type: act });
   } else {
-    await sendCommand('', {}, { type: act, value: '1' });
+    await fetch(baseUrl + '/action?type=' + act);
   }
 }
 
 async function setTheme(name) {
   highlightTheme(name);
-  if (name === 'CLOCK') await syncTime();
-  if (mode === 'local') {
-    await fetch(baseUrl + '/theme?name=' + name);
+  if (mode === 'online') {
+    if (name === 'CLOCK') syncTimeOnline();
+    publishOnline({ type: 'theme', value: name });
   } else {
-    await sendCommand('', {}, { type: 'theme', value: name });
+    if (name === 'CLOCK') await syncTimeLocal();
+    await fetch(baseUrl + '/theme?name=' + name);
   }
 }
 
-window.onload = () => { if (mode === 'local') { syncTime(); loadLocalState(); } };
+window.onload = () => {
+  if (mode === 'online' && secretCode) connectOnlineBroker();
+  else if (mode === 'local') { syncTimeLocal(); loadLocalState(); }
+};
 </script>
 </body>
 </html>
